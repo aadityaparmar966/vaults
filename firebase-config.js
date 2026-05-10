@@ -8,7 +8,7 @@ import { initializeApp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {
   getDatabase, ref, push, set, remove, update,
-  onValue, query, orderByChild
+  onValue, query, orderByChild, DatabaseReference
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 
 /* ── Config ─────────────────────────────────────────────────── */
@@ -25,11 +25,30 @@ const FIREBASE_CONFIG = {
 const USER_ID = 'private-user';
 
 let app, db;
+let isInitialized = false;
+
+// Initialize Firebase
 try {
+  console.log('[firebase-config] Initializing Firebase...');
   app = initializeApp(FIREBASE_CONFIG);
   db  = getDatabase(app);
+  isInitialized = true;
+  console.log('[firebase-config] Firebase initialized successfully');
 } catch (e) {
-  console.error('[firebase-config] Init failed:', e);
+  console.error('[firebase-config] Firebase init failed:', e);
+  isInitialized = false;
+}
+
+// Verify database connection
+if (db) {
+  const connectedRef = ref(db, '.info/connected');
+  onValue(connectedRef, (snap) => {
+    if (snap.val() === true) {
+      console.log('[firebase-config] Connected to Firebase');
+    } else {
+      console.warn('[firebase-config] Disconnected from Firebase');
+    }
+  });
 }
 
 /* ── Path helpers (internal) ────────────────────────────────── */
@@ -37,6 +56,13 @@ const userPath  = seg => ref(db, `users/${USER_ID}/${seg}`);
 const folderRef = ()  => userPath('folders');
 const imageRef  = ()  => userPath('images');
 const msgRef    = ()  => userPath('messages');
+
+/* ── Helper: Ensure DB is ready ────────────────────────────── */
+function ensureDB() {
+  if (!isInitialized || !db) {
+    throw new Error('Firebase not initialized');
+  }
+}
 
 /* ──────────────────────────────────────────────────────────────
    IMAGE COMPRESSION
@@ -55,7 +81,10 @@ export function compressImageFile(file, maxPx = 1600, quality = 0.84) {
       if (w <= maxPx && h <= maxPx) {
         // No resize needed — read directly
         const reader = new FileReader();
-        reader.onload  = () => resolve(reader.result);
+        reader.onload  = () => {
+          console.log('[firebase-config] Image compressed (no resize needed)');
+          resolve(reader.result);
+        };
         reader.onerror = reject;
         reader.readAsDataURL(file);
         return;
@@ -69,6 +98,7 @@ export function compressImageFile(file, maxPx = 1600, quality = 0.84) {
       canvas.width  = w;
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      console.log(`[firebase-config] Image compressed to ${w}x${h}`);
       resolve(canvas.toDataURL('image/jpeg', quality));
     };
     img.onerror = reject;
@@ -82,14 +112,30 @@ export function compressImageFile(file, maxPx = 1600, quality = 0.84) {
 
 /** Create a folder. Returns the new Firebase key. */
 export async function addFolder(name) {
-  const r = push(folderRef());
-  await set(r, { name, createdAt: Date.now() });
-  return r.key;
+  try {
+    ensureDB();
+    console.log(`[firebase-config] Creating folder: ${name}`);
+    const r = push(folderRef());
+    await set(r, { name, createdAt: Date.now() });
+    console.log(`[firebase-config] Folder created: ${r.key}`);
+    return r.key;
+  } catch (err) {
+    console.error('[firebase-config] addFolder failed:', err);
+    throw err;
+  }
 }
 
 /** Delete a folder by key. */
 export async function deleteFolder(id) {
-  await remove(ref(db, `users/${USER_ID}/folders/${id}`));
+  try {
+    ensureDB();
+    console.log(`[firebase-config] Deleting folder: ${id}`);
+    await remove(ref(db, `users/${USER_ID}/folders/${id}`));
+    console.log(`[firebase-config] Folder deleted: ${id}`);
+  } catch (err) {
+    console.error('[firebase-config] deleteFolder failed:', err);
+    throw err;
+  }
 }
 
 /**
@@ -98,12 +144,24 @@ export async function deleteFolder(id) {
  * Returns the unsubscribe function.
  */
 export function listenFolders(cb) {
-  const q = query(folderRef(), orderByChild('createdAt'));
-  return onValue(q, snapshot => {
-    const folders = [];
-    snapshot.forEach(child => folders.push({ id: child.key, ...child.val() }));
-    cb(folders);
-  });
+  try {
+    ensureDB();
+    console.log('[firebase-config] Setting up folders listener...');
+    const q = query(folderRef(), orderByChild('createdAt'));
+    const unsub = onValue(q, snapshot => {
+      const folders = [];
+      snapshot.forEach(child => folders.push({ id: child.key, ...child.val() }));
+      console.log(`[firebase-config] Folders updated: ${folders.length} items`);
+      cb(folders);
+    }, (err) => {
+      console.error('[firebase-config] listenFolders error:', err);
+    });
+    return unsub;
+  } catch (err) {
+    console.error('[firebase-config] listenFolders setup failed:', err);
+    cb([]);
+    return () => {};
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -120,32 +178,57 @@ export function listenFolders(cb) {
  * Returns the new Firebase key.
  */
 export async function addImage(file, folderId = null, onProgress) {
-  onProgress && onProgress(5);
-  const dataUrl = await compressImageFile(file);
-  onProgress && onProgress(70);
+  try {
+    ensureDB();
+    onProgress && onProgress(5);
+    console.log(`[firebase-config] Compressing image: ${file.name}`);
+    const dataUrl = await compressImageFile(file);
+    onProgress && onProgress(70);
 
-  const r = push(imageRef());
-  await set(r, {
-    dataUrl,
-    filename:  file.name,
-    folderId:  folderId || null,
-    timestamp: Date.now()
-  });
+    console.log(`[firebase-config] Uploading image: ${file.name}`);
+    const r = push(imageRef());
+    await set(r, {
+      dataUrl,
+      filename:  file.name,
+      folderId:  folderId || null,
+      timestamp: Date.now()
+    });
 
-  onProgress && onProgress(100);
-  return r.key;
+    onProgress && onProgress(100);
+    console.log(`[firebase-config] Image uploaded: ${r.key}`);
+    return r.key;
+  } catch (err) {
+    console.error('[firebase-config] addImage failed:', err);
+    throw err;
+  }
 }
 
 /** Delete an image by key. */
 export async function deleteImage(id) {
-  await remove(ref(db, `users/${USER_ID}/images/${id}`));
+  try {
+    ensureDB();
+    console.log(`[firebase-config] Deleting image: ${id}`);
+    await remove(ref(db, `users/${USER_ID}/images/${id}`));
+    console.log(`[firebase-config] Image deleted: ${id}`);
+  } catch (err) {
+    console.error('[firebase-config] deleteImage failed:', err);
+    throw err;
+  }
 }
 
 /** Move an image to a different folder (or null = no folder). */
 export async function moveImageToFolder(imageId, folderId) {
-  await update(ref(db, `users/${USER_ID}/images/${imageId}`), {
-    folderId: folderId || null
-  });
+  try {
+    ensureDB();
+    console.log(`[firebase-config] Moving image ${imageId} to folder ${folderId || 'none'}`);
+    await update(ref(db, `users/${USER_ID}/images/${imageId}`), {
+      folderId: folderId || null
+    });
+    console.log(`[firebase-config] Image moved successfully`);
+  } catch (err) {
+    console.error('[firebase-config] moveImageToFolder failed:', err);
+    throw err;
+  }
 }
 
 /**
@@ -154,12 +237,24 @@ export async function moveImageToFolder(imageId, folderId) {
  * Returns the unsubscribe function.
  */
 export function listenImages(cb) {
-  const q = query(imageRef(), orderByChild('timestamp'));
-  return onValue(q, snapshot => {
-    const images = [];
-    snapshot.forEach(child => images.push({ id: child.key, ...child.val() }));
-    cb(images.reverse()); // newest first
-  });
+  try {
+    ensureDB();
+    console.log('[firebase-config] Setting up images listener...');
+    const q = query(imageRef(), orderByChild('timestamp'));
+    const unsub = onValue(q, snapshot => {
+      const images = [];
+      snapshot.forEach(child => images.push({ id: child.key, ...child.val() }));
+      console.log(`[firebase-config] Images updated: ${images.length} items`);
+      cb(images.reverse()); // newest first
+    }, (err) => {
+      console.error('[firebase-config] listenImages error:', err);
+    });
+    return unsub;
+  } catch (err) {
+    console.error('[firebase-config] listenImages setup failed:', err);
+    cb([]);
+    return () => {};
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -168,14 +263,30 @@ export function listenImages(cb) {
 
 /** Save a message. Returns the new Firebase key. */
 export async function addMessage(text) {
-  const r = push(msgRef());
-  await set(r, { text, timestamp: Date.now() });
-  return r.key;
+  try {
+    ensureDB();
+    console.log('[firebase-config] Saving message...');
+    const r = push(msgRef());
+    await set(r, { text, timestamp: Date.now() });
+    console.log(`[firebase-config] Message saved: ${r.key}`);
+    return r.key;
+  } catch (err) {
+    console.error('[firebase-config] addMessage failed:', err);
+    throw err;
+  }
 }
 
 /** Delete a message by key. */
 export async function deleteMessage(id) {
-  await remove(ref(db, `users/${USER_ID}/messages/${id}`));
+  try {
+    ensureDB();
+    console.log(`[firebase-config] Deleting message: ${id}`);
+    await remove(ref(db, `users/${USER_ID}/messages/${id}`));
+    console.log(`[firebase-config] Message deleted: ${id}`);
+  } catch (err) {
+    console.error('[firebase-config] deleteMessage failed:', err);
+    throw err;
+  }
 }
 
 /**
@@ -184,10 +295,27 @@ export async function deleteMessage(id) {
  * Returns the unsubscribe function.
  */
 export function listenMessages(cb) {
-  const q = query(msgRef(), orderByChild('timestamp'));
-  return onValue(q, snapshot => {
-    const messages = [];
-    snapshot.forEach(child => messages.push({ id: child.key, ...child.val() }));
-    cb(messages.reverse()); // newest first
-  });
+  try {
+    ensureDB();
+    console.log('[firebase-config] Setting up messages listener...');
+    const q = query(msgRef(), orderByChild('timestamp'));
+    const unsub = onValue(q, snapshot => {
+      const messages = [];
+      snapshot.forEach(child => messages.push({ id: child.key, ...child.val() }));
+      console.log(`[firebase-config] Messages updated: ${messages.length} items`);
+      cb(messages.reverse()); // newest first
+    }, (err) => {
+      console.error('[firebase-config] listenMessages error:', err);
+    });
+    return unsub;
+  } catch (err) {
+    console.error('[firebase-config] listenMessages setup failed:', err);
+    cb([]);
+    return () => {};
+  }
+}
+
+// Export initialization state for debugging
+export function isFirebaseReady() {
+  return isInitialized && db !== null;
 }

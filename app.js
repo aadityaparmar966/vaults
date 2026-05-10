@@ -2,10 +2,10 @@
    js/app.js
    Root entry point — loaded as type="module" from vault.html.
    Orchestrates:
-     • Entry screen (9-dot grid)
-     • Keypad + PIN check
-     • Vault navigation (sidebar + mobile topbar)
-     • Starts gallery / folders / messages modules on unlock
+      • Entry screen (9-dot grid)
+      • Keypad + PIN check
+      • Vault navigation (sidebar + mobile topbar)
+      • Starts gallery / folders / messages modules on unlock
    ============================================================ */
 
 import { initViewer }   from './viewer.js';
@@ -18,25 +18,39 @@ const PIN = '2127';
 
 /* ── Boot ────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
+  console.log('[app.js] Initializing...');
   buildEntryGrid();
   initKeypad();
   initViewer();
   initNavigation();
   initMobileSidebar();
   showScreen('screen-entry');
+  console.log('[app.js] Ready. Waiting for entry...');
 });
 
 /* ── Entry grid (9 dots, only dot 7 is active) ───────────────── */
 function buildEntryGrid() {
   const grid = document.getElementById('entry-grid');
-  if (!grid) return;
+  if (!grid) {
+    console.error('[app.js] entry-grid not found');
+    return;
+  }
+
+  console.log('[app.js] Building entry grid...');
+  
+  // Clear any existing
+  grid.innerHTML = '';
 
   for (let i = 0; i < 9; i++) {
     const btn = document.createElement('button');
     btn.className = 'grid-btn';
+    btn.setAttribute('type', 'button');
+    btn.setAttribute('aria-label', `Entry button ${i + 1}`);
 
     if (i === 6) { // 7th button (0-indexed = 6)
+      console.log('[app.js] Button 7 set as active entry point');
       btn.addEventListener('click', () => {
+        console.log('[app.js] Entry button clicked');
         btn.classList.add('lit');
         setTimeout(() => showScreen('screen-keypad', 360), 260);
       });
@@ -44,12 +58,15 @@ function buildEntryGrid() {
     // All other buttons: no listener at all (completely silent)
     grid.appendChild(btn);
   }
+  
+  console.log('[app.js] Entry grid built with 9 buttons');
 }
 
 /* ── Keypad ──────────────────────────────────────────────────── */
 function initKeypad() {
   let buffer = '';
   const dots = document.querySelectorAll('.pin-dot');
+  console.log(`[app.js] Keypad initialized with ${dots.length} dots`);
 
   function updateDots() {
     dots.forEach((d, i) => d.classList.toggle('on', i < buffer.length));
@@ -70,10 +87,13 @@ function initKeypad() {
       updateDots();
 
       if (buffer.length === 4) {
+        console.log('[app.js] PIN entered, validating...');
         if (buffer === PIN) {
+          console.log('[app.js] PIN correct!');
           setTimeout(enterVault, 300);
         } else {
           // Silent failure — just reset after a short pause
+          console.log('[app.js] PIN incorrect, resetting');
           setTimeout(() => { buffer = ''; updateDots(); }, 500);
         }
       }
@@ -83,18 +103,29 @@ function initKeypad() {
 
 /* ── Enter vault ─────────────────────────────────────────────── */
 function enterVault() {
+  console.log('[app.js] Entering vault...');
   showScreen('screen-vault', 160);
 
-  // Start all three sections (they each set up their own Firebase listeners)
-  initGallery();
-  initFolders(folderId => {
-    // When user clicks a folder card → go to gallery filtered by that folder
-    setGalleryFolder(folderId);
-    navigateTo('gallery');
-  });
-  initMessages();
+  // Start all three sections with proper error handling
+  try {
+    console.log('[app.js] Initializing gallery...');
+    initGallery();
+    
+    console.log('[app.js] Initializing folders...');
+    initFolders(folderId => {
+      console.log(`[app.js] Folder clicked: ${folderId}`);
+      setGalleryFolder(folderId);
+      navigateTo('gallery');
+    });
+    
+    console.log('[app.js] Initializing messages...');
+    initMessages();
 
-  navigateTo('gallery');
+    navigateTo('gallery');
+    console.log('[app.js] Vault fully initialized');
+  } catch (err) {
+    console.error('[app.js] Error initializing vault:', err);
+  }
 }
 
 /* ── Navigation ──────────────────────────────────────────────── */

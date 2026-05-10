@@ -1,35 +1,41 @@
 /* ============================================================
    js/utils.js
-   Shared utility functions used across all modules.
+   Shared utilities: screen transitions, toast notifications.
    ============================================================ */
 
-/**
- * Show a brief toast notification.
- * @param {string} message
- */
-export function showToast(message) {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
+export function showScreen(screenId, delay = 0) {
+  console.log(`[utils.js] Showing screen: ${screenId} (delay: ${delay}ms)`);
+  
+  setTimeout(() => {
+    // Hide all screens
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.add('exiting');
+      s.classList.remove('active');
+    });
+
+    // Show target screen
+    setTimeout(() => {
+      const target = document.getElementById(screenId);
+      if (target) {
+        target.classList.remove('exiting');
+        target.classList.add('active');
+        console.log(`[utils.js] Screen shown: ${screenId}`);
+      } else {
+        console.error(`[utils.js] Screen not found: ${screenId}`);
+      }
+    }, 10);
+  }, delay);
 }
 
-/**
- * Show a screen by id with a fade-in after an optional delay.
- * Fades out all other .screen elements first.
- * @param {string} screenId
- * @param {number} delay  ms before the target screen becomes active
- */
-export function showScreen(screenId, delay = 0) {
-  document.querySelectorAll('.screen').forEach(s => {
-    s.classList.remove('active');
-    s.classList.add('exiting');
-    setTimeout(() => s.classList.remove('exiting'), 800);
-  });
+export function showToast(message, duration = 3500) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  
+  console.log(`[utils.js] Toast: ${message}`);
+  el.textContent = message;
+  el.classList.add('show');
+  
   setTimeout(() => {
-    const target = document.getElementById(screenId);
-    if (target) target.classList.add('active');
-  }, delay);
+    el.classList.remove('show');
+  }, duration);
 }

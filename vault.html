@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@200;300;400&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     AURORA BACKGROUND (all screens share this)
+════════════════════════════════════════════════════════════ -->
+<div class="aurora">
+  <div class="aurora-blob"></div>
+  <div class="aurora-blob"></div>
+  <div class="aurora-blob"></div>
+  <div class="aurora-blob"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN 1 — ENTRY (9-dot grid)
+     Only the 7th dot opens the keypad.
+     All others are silent.
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-entry">
+  <p class="entry-title">Archive</p>
+  <div id="entry-grid">
+    <!-- 9 .grid-btn buttons injected by app.js -->
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN 2 — KEYPAD
+     PIN: 2127.  Wrong PIN = silent reset.
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-keypad">
+
+  <!-- 4 dots showing how many digits entered -->
+  <div class="pin-dots">
+    <div class="pin-dot"></div>
+    <div class="pin-dot"></div>
+    <div class="pin-dot"></div>
+    <div class="pin-dot"></div>
+  </div>
+
+  <!-- Numeric keypad (3 × 4 grid, 0 centered in bottom row) -->
+  <div class="keypad">
+    <button class="key" data-v="1">1</button>
+    <button class="key" data-v="2">2</button>
+    <button class="key" data-v="3">3</button>
+    <button class="key" data-v="4">4</button>
+    <button class="key" data-v="5">5</button>
+    <button class="key" data-v="6">6</button>
+    <button class="key" data-v="7">7</button>
+    <button class="key" data-v="8">8</button>
+    <button class="key" data-v="9">9</button>
+    <button class="key key-0"   data-v="0">0</button>
+    <button class="key key-del" data-v="del">⌫</button>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN 3 — VAULT
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-vault">
+
+  <!-- Mobile top bar (hidden on desktop via CSS) -->
+  <div class="topbar" id="topbar">
+    <button class="topbar-menu-btn" id="menu-btn">☰</button>
+    <span class="topbar-logo">Vault</span>
+  </div>
+
+  <!-- Mobile sidebar overlay (tap to close) -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="vault-body">
+
+    <!-- ── Sidebar (desktop: always visible / mobile: slide-out drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">Vault</div>
+      <button class="nav-btn" data-sec="gallery">
+        <span class="ni">◻</span> Gallery
+      </button>
+      <button class="nav-btn" data-sec="folders">
+        <span class="ni">◫</span> Folders
+      </button>
+      <button class="nav-btn" data-sec="messages">
+        <span class="ni">◌</span> Messages
+      </button>
+    </aside>
+
+    <!-- ── Main scrollable area ──────────────────────────────── -->
+    <main class="vault-main">
+
+      <!-- ── GALLERY SECTION ──────────────────────────────────── -->
+      <div class="sec" id="sec-gallery">
+        <div class="sec-head">
+          <h1 class="sec-title">Gallery</h1>
+          <p class="sec-sub">Your private image archive</p>
+        </div>
+
+        <!-- Upload + filter bar -->
+        <div class="gal-bar">
+          <button id="upload-btn">
+            <span id="upload-lbl">+ Add Images</span>
+          </button>
+          <!-- Hidden file input — triggered by upload-btn click -->
+          <input type="file" id="upload-inp" accept="image/*" multiple style="display:none"/>
+          <!-- Filter chips injected by js-gallery.js -->
+          <div class="filter-row" id="filter-row"></div>
+        </div>
+
+        <!-- Upload progress bar -->
+        <div class="prog-bar" id="prog-bar"></div>
+
+        <!-- Image grid — cards injected by js-gallery.js -->
+        <div id="gal-grid"></div>
+
+        <!-- Empty state -->
+        <div class="empty" id="gal-empty" style="display:none">
+          <div class="empty-g">◻</div>
+          <div class="empty-l">No images yet</div>
+        </div>
+      </div>
+
+      <!-- ── FOLDERS SECTION ──────────────────────────────────── -->
+      <div class="sec" id="sec-folders">
+        <div class="sec-head">
+          <h1 class="sec-title">Folders</h1>
+          <p class="sec-sub">Organize your memories</p>
+        </div>
+
+        <!-- Create folder form -->
+        <div class="folder-bar">
+          <input
+            class="folder-inp" id="fold-inp"
+            type="text" placeholder="New folder name…"
+          />
+          <button class="add-btn" id="fold-add">Create</button>
+        </div>
+
+        <!-- Folder cards grid — injected by js-folders.js -->
+        <div id="fold-grid"></div>
+
+        <!-- Empty state -->
+        <div class="empty" id="fold-empty" style="display:none">
+          <div class="empty-g">◫</div>
+          <div class="empty-l">No folders yet</div>
+        </div>
+      </div>
+
+      <!-- ── MESSAGES SECTION ─────────────────────────────────── -->
+      <div class="sec" id="sec-messages">
+        <div class="sec-head">
+          <h1 class="sec-title">Messages</h1>
+          <p class="sec-sub">Private thoughts, preserved</p>
+        </div>
+
+        <!-- Compose box -->
+        <div class="msg-compose">
+          <textarea
+            id="msg-inp"
+            placeholder="Write something… (Enter to save, Shift+Enter for new line)"
+          ></textarea>
+          <div class="msg-foot">
+            <button id="msg-save">Save</button>
+          </div>
+        </div>
+
+        <!-- Message cards — injected by js-messages.js -->
+        <div id="msg-list"></div>
+
+        <!-- Empty state -->
+        <div class="empty" id="msg-empty" style="display:none">
+          <div class="empty-g">◌</div>
+          <div class="empty-l">Nothing written yet</div>
+        </div>
+      </div>
+
+    </main>
+  </div><!-- .vault-body -->
+</div><!-- #screen-vault -->
+
+<!-- ════════════════════════════════════════════════════════════
+     IMAGE VIEWER MODAL
+     Styled as a floating card (like the reference screenshot).
+     Controlled entirely by js/viewer.js.
+════════════════════════════════════════════════════════════ -->
+<div id="viewer-backdrop">
+  <div id="viewer-card">
+
+    <!-- Close button (top-right of card) -->
+    <button id="vc-close">✕</button>
+
+    <!-- Image area (supports zoom + pan) -->
+    <div id="vc-img-area">
+      <img id="vc-img" src="" alt=""/>
+      <div id="vc-zoom-badge"></div>
+      <button class="vc-nav hide" id="vc-prev">‹</button>
+      <button class="vc-nav hide" id="vc-next">›</button>
+    </div>
+
+    <!-- Info + controls below the image -->
+    <div id="vc-info">
+      <div id="vc-filename">—</div>
+      <div id="vc-meta">—</div>
+      <div id="vc-actions">
+        <button id="vc-reset-zoom">Reset zoom</button>
+        <span id="vc-counter"></span>
+      </div>
+    </div>
+
+  </div><!-- #viewer-card -->
+</div><!-- #viewer-backdrop -->
+
+<!-- ════════════════════════════════════════════════════════════
+     TOAST (error / info notifications)
+════════════════════════════════════════════════════════════ -->
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCRIPTS
+     app.js is the single entry point (type="module").
+     It imports everything else — no other <script> tags needed.
+════════════════════════════════════════════════════════════ -->
+<script type="module" src="./app.js"></script>
+
+</body>
+</html>
